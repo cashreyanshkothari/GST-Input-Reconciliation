@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GST Input Reconciliation Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS for Excel processing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Modern, Professional Palette */
+        :root {
+            --primary-color: #4338ca; /* Indigo 700 */
+            --primary-gradient: linear-gradient(135deg, #4338ca 0%, #3b82f6 100%);
+            --accent-color: #f59e0b; /* Amber 500 */
+        }
+
+        .header-cell {
+            background: var(--primary-color);
+            color: white;
+            font-weight: 600;
+            text-align: center;
+            letter-spacing: 0.025em;
+        }
+        
+        .row-header {
+            background-color: #312e81; /* Indigo 900 */
+            color: white;
+            font-weight: 600;
+            text-align: left;
+            padding-left: 12px;
+        }
+
+        .data-cell {
+            text-align: right;
+            padding-right: 12px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .tab-btn {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tab-active {
+            color: #4338ca;
+            font-weight: 700;
+            background-color: #eef2ff;
+            border-bottom: 3px solid #4338ca;
+        }
+
+        .tab-inactive {
+            color: #6b7280;
+            background-color: white;
+        }
+        
+        .tab-inactive:hover {
+            color: #374151;
+            background-color: #f9fafb;
+        }
+
+        /* Glassmorphism card effect */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .upload-zone {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        .upload-zone:hover {
+            border-color: #4338ca;
+            background-color: #f8fafc;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans flex flex-col">
+
+    <!-- Navbar -->
+    <nav class="bg-gradient-to-r from-indigo-700 to-blue-600 shadow-lg p-4 mb-8 text-white">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <i class="fas fa-calculator text-2xl text-yellow-300"></i>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight">GST Input Reconciliation</h1>
+                    <p class="text-xs text-indigo-100 opacity-90">Automated Matching & Reporting Tool</p>
+                </div>
+            </div>
+            <div class="space-x-4">
+                <button onclick="downloadTemplate()" class="bg-white/10 hover:bg-white/20 border border-white/30 text-white px-5 py-2 rounded-full shadow transition backdrop-blur-sm flex items-center">
+                    <i class="fas fa-download mr-2"></i> Download Template
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mx-auto px-4 flex-grow max-w-7xl">
+        
+        <!-- Welcome & Upload Section -->
+        <div class="grid md:grid-cols-3 gap-6 mb-8">
+            <!-- Left: Context/Intro -->
+            <div class="md:col-span-1 bg-white rounded-xl shadow-sm p-6 border-l-4 border-indigo-500 h-full flex flex-col justify-center">
+                <h2 class="text-xl font-bold text-gray-800 mb-2">Smart Reconciliation</h2>
+                <p class="text-gray-600 mb-4 text-sm">Upload your Excel books and GSTR-2B data. We'll instantly identify matches, mismatches, and missing invoices.</p>
+                <div class="flex items-center text-sm text-indigo-600 font-semibold">
+                    <i class="fas fa-check-circle mr-2"></i> <span>100% Client-side Processing</span>
+                </div>
+            </div>
+
+            <!-- Right: Upload Area -->
+            <div class="md:col-span-2 bg-white rounded-xl shadow-sm p-8 text-center upload-zone flex flex-col items-center justify-center relative">
+                <div class="mb-4 text-indigo-100 bg-indigo-600 rounded-full p-4 w-16 h-16 flex items-center justify-center shadow-md">
+                    <i class="fas fa-cloud-upload-alt text-2xl"></i>
+                </div>
+                <h2 class="text-lg font-bold text-gray-700 mb-2">Drop your file here</h2>
+                <p class="text-xs text-gray-400 mb-6">Supports .xlsx, .xls, .xlsm</p>
+                
+                <div class="flex justify-center items-center space-x-4 w-full max-w-md">
+                    <input type="file" id="fileInput" accept=".xlsx, .xls, .xlsm" class="block w-full text-sm text-gray-500
+                      file:mr-4 file:py-2.5 file:px-6
+                      file:rounded-full file:border-0
+                      file:text-sm file:font-bold
+                      file:bg-indigo-50 file:text-indigo-700
+                      hover:file:bg-indigo-100
+                      cursor-pointer
+                    "/>
+                    <button onclick="processFile()" class="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white px-8 py-2.5 rounded-full shadow-lg transform hover:-translate-y-0.5 transition whitespace-nowrap font-bold">
+                        Process <i class="fas fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+                <div id="errorContainer" class="mt-4 hidden p-3 w-full max-w-md text-sm text-red-700 rounded-lg bg-red-50 border border-red-100" role="alert">
+                    <span class="font-bold"><i class="fas fa-exclamation-circle"></i> Error:</span> <span id="errorMsg"></span>
+                </div>
+                <p id="statusMsg" class="mt-3 text-sm text-indigo-600 font-medium hidden animate-pulse">
+                    <i class="fas fa-circle-notch fa-spin mr-2"></i> Analyzing data...
+                </p>
+            </div>
+        </div>
+
+        <!-- Results Section (Hidden by default) -->
+        <div id="resultsSection" class="hidden animate-fade-in-up">
+            
+            <div class="flex justify-between items-end mb-4">
+                <h3 class="text-2xl font-bold text-gray-800">Analysis Result</h3>
+                <!-- Export Buttons -->
+                <div class="flex space-x-3">
+                    <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg shadow transition flex items-center text-sm font-medium">
+                        <i class="fas fa-file-excel mr-2"></i> Excel Report
+                    </button>
+                    <button onclick="exportToPDF()" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg shadow transition flex items-center text-sm font-medium">
+                        <i class="fas fa-file-pdf mr-2"></i> PDF Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex border-b border-gray-200 mb-0 bg-white rounded-t-xl overflow-hidden shadow-sm">
+                <button onclick="switchTab('summary')" id="tab-summary" class="tab-btn tab-active flex-1 py-4 text-center transition duration-200 text-sm uppercase tracking-wide">
+                    <i class="fas fa-chart-pie mr-2"></i> Summary
+                </button>
+                <button onclick="switchTab('booksNot2b')" id="tab-booksNot2b" class="tab-btn tab-inactive flex-1 py-4 text-center transition duration-200 text-sm uppercase tracking-wide">
+                    <i class="fas fa-book-open mr-2"></i> In Books Only
+                </button>
+                <button onclick="switchTab('2bNotBooks')" id="tab-2bNotBooks" class="tab-btn tab-inactive flex-1 py-4 text-center transition duration-200 text-sm uppercase tracking-wide">
+                    <i class="fas fa-globe mr-2"></i> In Portal Only
+                </button>
+                <button onclick="switchTab('mismatch')" id="tab-mismatch" class="tab-btn tab-inactive flex-1 py-4 text-center transition duration-200 text-sm uppercase tracking-wide">
+                    <i class="fas fa-exclamation-triangle mr-2"></i> Mismatches
+                </button>
+            </div>
+
+            <!-- Tab Contents -->
+            <div class="bg-white rounded-b-xl shadow-lg border border-gray-100 min-h-[400px]">
+                
+                <!-- Summary Tab -->
+                <div id="content-summary" class="block p-8">
+                    <div class="overflow-x-auto rounded-lg border border-gray-200">
+                        <table class="min-w-full border-collapse w-full">
+                            <thead>
+                                <tr>
+                                    <th class="header-cell py-4 px-4">Particulars</th>
+                                    <th class="header-cell py-4 px-4">Taxable Value</th>
+                                    <th class="header-cell py-4 px-4">IGST</th>
+                                    <th class="header-cell py-4 px-4">CGST</th>
+                                    <th class="header-cell py-4 px-4">SGST</th>
+                                    <th class="header-cell py-4 px-4 bg-indigo-800">Total Tax</th>
+                                    <th class="header-cell py-4 px-4 bg-indigo-900">Invoice Value</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryTableBody" class="text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- In Books Not in 2B -->
+                <div id="content-booksNot2b" class="hidden p-6">
+                    <div class="flex items-center mb-4 p-3 bg-red-50 text-red-800 rounded-lg border border-red-100">
+                        <i class="fas fa-info-circle mr-2 text-xl"></i>
+                        <p class="text-sm">These invoices are recorded in your books but are <strong>not reflecting</strong> in the GST Portal (GSTR-2B). Follow up with vendors.</p>
+                    </div>
+                    <div class="overflow-x-auto max-h-[500px] overflow-y-auto rounded-lg border border-gray-200">
+                        <table class="min-w-full text-sm" id="table-booksNot2b">
+                            <!-- Populated JS -->
+                        </table>
+                    </div>
+                </div>
+
+                <!-- In 2B Not in Books -->
+                <div id="content-2bNotBooks" class="hidden p-6">
+                    <div class="flex items-center mb-4 p-3 bg-orange-50 text-orange-800 rounded-lg border border-orange-100">
+                        <i class="fas fa-info-circle mr-2 text-xl"></i>
+                        <p class="text-sm">These invoices appear on the portal but are <strong>missing</strong> from your accounts. Please verify and record them.</p>
+                    </div>
+                    <div class="overflow-x-auto max-h-[500px] overflow-y-auto rounded-lg border border-gray-200">
+                        <table class="min-w-full text-sm" id="table-2bNotBooks">
+                             <!-- Populated JS -->
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Mismatch -->
+                <div id="content-mismatch" class="hidden p-6">
+                    <div class="flex items-center mb-4 p-3 bg-yellow-50 text-yellow-800 rounded-lg border border-yellow-100">
+                        <i class="fas fa-info-circle mr-2 text-xl"></i>
+                        <p class="text-sm">Invoices found in both sources but with a <strong>value variance</strong> greater than +/- 10.</p>
+                    </div>
+                    <div class="overflow-x-auto max-h-[500px] overflow-y-auto rounded-lg border border-gray-200">
+                        <table class="min-w-full text-sm" id="table-mismatch">
+                             <!-- Populated JS -->
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Knowledge Corner -->
+        <div class="mt-12 grid md:grid-cols-2 gap-6">
+            <!-- Card 1: ITC Conditions -->
+            <div class="bg-white rounded-xl shadow-sm p-6 border-t-4 border-green-500 hover:shadow-md transition">
+                <h4 class="text-lg font-bold text-gray-800 mb-3 flex items-center">
+                    <i class="fas fa-check-double text-green-500 mr-2"></i> Conditions for Availing ITC
+                </h4>
+                <p class="text-gray-600 text-sm leading-relaxed">
+                    Under <strong>Section 16(2)</strong> of the CGST Act 2017, to avail Input Tax Credit, a registered person must satisfy 5 conditions:
+                    <ul class="list-disc list-inside mt-2 space-y-2 ml-1 text-gray-500">
+                        <li>Possess a valid Tax Invoice or Debit Note.</li>
+                        <li class="font-medium text-indigo-700 bg-indigo-50 p-1 rounded">Details furnished by supplier in GSTR-1 and communicated in GSTR-2B (Clause aa).</li>
+                        <li>Have actually received the goods or services.</li>
+                        <li>Ensure the tax charged has been paid to the Government.</li>
+                        <li>Furnish the valid return under Section 39.</li>
+                    </ul>
+                </p>
+            </div>
+
+            <!-- Card 2: Blocked ITC -->
+            <div class="bg-white rounded-xl shadow-sm p-6 border-t-4 border-rose-500 hover:shadow-md transition flex flex-col h-full">
+                <h4 class="text-lg font-bold text-gray-800 mb-3 flex items-center">
+                    <i class="fas fa-ban text-rose-500 mr-2"></i> Blocked ITC (Section 17(5))
+                </h4>
+                <p class="text-gray-600 text-sm leading-relaxed flex-grow">
+                    ITC is generally <strong>blocked</strong> for the following expenses, unless used for specific taxable outward supplies:
+                    <ul class="list-disc list-inside mt-2 space-y-1 ml-1 text-gray-500">
+                        <li>Motor vehicles (seating capacity &le; 13) with certain exceptions.</li>
+                        <li>Food and beverages, outdoor catering, beauty treatment, and club memberships.</li>
+                        <li>Goods lost, stolen, destroyed, written off, or disposed of by way of gift/free samples.</li>
+                    </ul>
+                </p>
+                <div class="mt-4 pt-3 border-t border-gray-100">
+                    <a href="https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/acts/2017_CGST_act/active/chapter5/section17_v1.00.html" target="_blank" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium flex items-center group">
+                        Read detailed Section 17(5) on CBIC Portal 
+                        <i class="fas fa-external-link-alt ml-2 text-xs transition-transform group-hover:translate-x-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-12 py-8">
+        <div class="container mx-auto px-4 text-center">
+            <div class="mb-4">
+                <p class="text-gray-800 font-bold text-lg">Prepared by CA Shreyansh Kothari</p>
+                <p class="text-gray-500 text-xs mt-1">Professional Chartered Accountant Services</p>
+            </div>
+            <div class="flex justify-center items-center space-x-6 text-gray-600 text-sm">
+                <span class="hover:text-indigo-600 transition"><i class="fas fa-phone-alt mr-2 text-indigo-500"></i> +91 8910638659</span>
+                <span class="text-gray-300">|</span>
+                <a href="mailto:cashreyanshkothari@gmail.com" class="hover:text-indigo-600 transition flex items-center">
+                    <i class="fas fa-envelope mr-2 text-indigo-500"></i> cashreyanshkothari@gmail.com
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // --- 1. CONFIGURATION & TEMPLATE ---
+        
+        let currentResults = null; // Store results globally for export
+
+        const HEADERS = [
+            "GSTIN", "Invoice No", "Invoice Date", "Taxable Value", "IGST", "CGST", "SGST"
+        ];
+
+        function downloadTemplate() {
+            const wb = XLSX.utils.book_new();
+            const wsData = [HEADERS];
+            const wsBooks = XLSX.utils.aoa_to_sheet(wsData);
+            const wsGSTR = XLSX.utils.aoa_to_sheet(wsData);
+            XLSX.utils.book_append_sheet(wb, wsBooks, "Books");
+            XLSX.utils.book_append_sheet(wb, wsGSTR, "GSTR 2B");
+            XLSX.writeFile(wb, "GST_Reconciliation_Template.xlsx");
+        }
+
+        // --- 2. PROCESSING LOGIC ---
+
+        function processFile() {
+            const fileInput = document.getElementById('fileInput');
+            const statusMsg = document.getElementById('statusMsg');
+            const errorContainer = document.getElementById('errorContainer');
+            const errorMsg = document.getElementById('errorMsg');
+            
+            errorContainer.classList.add('hidden');
+            statusMsg.classList.add('hidden');
+            
+            if (!fileInput.files.length) {
+                showError("Please select a file to begin the analysis.");
+                return;
+            }
+
+            statusMsg.classList.remove('hidden');
+
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array', cellDates: true});
+
+                    if (!workbook.Sheets["Books"] || !workbook.Sheets["GSTR 2B"]) {
+                        throw new Error("The uploaded file must contain sheets named 'Books' and 'GSTR 2B'.");
+                    }
+
+                    const rawBooks = XLSX.utils.sheet_to_json(workbook.Sheets["Books"]);
+                    const rawGSTR = XLSX.utils.sheet_to_json(workbook.Sheets["GSTR 2B"]);
+
+                    const booksData = cleanData(rawBooks, "Books");
+                    const gstrData = cleanData(rawGSTR, "GSTR 2B");
+
+                    const results = runReconciliation(booksData, gstrData);
+                    currentResults = results; // Save for export
+
+                    renderSummary(results);
+                    renderDetailTables(results);
+
+                    document.getElementById('resultsSection').classList.remove('hidden');
+                    statusMsg.classList.add('hidden');
+                    
+                    // Scroll to results
+                    document.getElementById('resultsSection').scrollIntoView({behavior: 'smooth'});
+                    
+                } catch (err) {
+                    showError(err.message);
+                    statusMsg.classList.add('hidden');
+                }
+            };
+
+            reader.readAsArrayBuffer(fileInput.files[0]);
+        }
+
+        function showError(msg) {
+            const errorContainer = document.getElementById('errorContainer');
+            const errorMsg = document.getElementById('errorMsg');
+            errorMsg.textContent = msg;
+            errorContainer.classList.remove('hidden');
+        }
+
+        function cleanData(rawData, sourceName) {
+            if (!rawData || rawData.length === 0) return [];
+
+            const findKey = (row, candidates) => {
+                const keys = Object.keys(row);
+                for (let c of candidates) {
+                    const match = keys.find(k => k.trim().toUpperCase() === c.toUpperCase());
+                    if (match) return match;
+                }
+                return null;
+            };
+
+            return rawData.map(row => {
+                const gstinKey = findKey(row, ["GSTIN", "Supplier GSTIN"]) || "GSTIN";
+                const invNoKey = findKey(row, ["Invoice No", "Invoice Number", "Inv No"]) || "Invoice No";
+                const dateKey = findKey(row, ["Invoice Date", "Date", "Inv Date"]) || "Invoice Date";
+                const taxKey = findKey(row, ["Taxable Value", "Taxable"]) || "Taxable Value";
+                const igstKey = findKey(row, ["IGST"]) || "IGST";
+                const cgstKey = findKey(row, ["CGST"]) || "CGST";
+                const sgstKey = findKey(row, ["SGST"]) || "SGST";
+
+                const gstin = (row[gstinKey] || "").toString().trim().toUpperCase();
+                const invNo = (row[invNoKey] || "").toString().trim().toUpperCase();
+                
+                const taxable = Math.round(parseFloat(row[taxKey] || 0));
+                const igst = Math.round(parseFloat(row[igstKey] || 0));
+                const cgst = Math.round(parseFloat(row[cgstKey] || 0));
+                const sgst = Math.round(parseFloat(row[sgstKey] || 0));
+                
+                const totalTax = igst + cgst + sgst;
+                const total = taxable + totalTax;
+
+                const key = `${gstin}|${invNo}`;
+
+                // Process date for consistent display
+                let dateStr = row[dateKey];
+                if (dateStr instanceof Date) {
+                    dateStr = dateStr.toLocaleDateString('en-IN');
+                }
+
+                return {
+                    key,
+                    GSTIN: gstin,
+                    InvoiceNo: invNo,
+                    Date: dateStr || "",
+                    Taxable: taxable,
+                    IGST: igst,
+                    CGST: cgst,
+                    SGST: sgst,
+                    TotalTax: totalTax,
+                    Total: total,
+                    Source: sourceName
+                };
+            }).filter(r => r.key !== "|");
+        }
+
+        function runReconciliation(books, gstr) {
+            const booksMap = new Map();
+            books.forEach(r => booksMap.set(r.key, r));
+            
+            const gstrMap = new Map();
+            gstr.forEach(r => gstrMap.set(r.key, r));
+
+            const inBooksNot2B = books.filter(b => !gstrMap.has(b.key));
+            const in2BNotBooks = gstr.filter(g => !booksMap.has(g.key));
+
+            const mismatch = [];
+            books.forEach(b => {
+                if (gstrMap.has(b.key)) {
+                    const g = gstrMap.get(b.key);
+                    const diff = b.Total - g.Total;
+                    if (diff > 10 || diff < -10) {
+                        mismatch.push({
+                            ...b, 
+                            g_Taxable: g.Taxable,
+                            g_IGST: g.IGST,
+                            g_CGST: g.CGST,
+                            g_SGST: g.SGST,
+                            g_Total: g.Total,
+                            Difference: diff
+                        });
+                    }
+                }
+            });
+
+            const sum = (arr, field) => arr.reduce((acc, curr) => acc + (curr[field] || 0), 0);
+            const sumMismatchDiff = (field, g_field) => mismatch.reduce((acc, curr) => acc + (curr[field] - curr[g_field]), 0);
+
+            const summary = {
+                books: {
+                    taxable: sum(books, 'Taxable'),
+                    igst: sum(books, 'IGST'),
+                    cgst: sum(books, 'CGST'),
+                    sgst: sum(books, 'SGST'),
+                    totalTax: sum(books, 'TotalTax'),
+                    total: sum(books, 'Total')
+                },
+                gstr: {
+                    taxable: sum(gstr, 'Taxable'),
+                    igst: sum(gstr, 'IGST'),
+                    cgst: sum(gstr, 'CGST'),
+                    sgst: sum(gstr, 'SGST'),
+                    totalTax: sum(gstr, 'TotalTax'),
+                    total: sum(gstr, 'Total')
+                },
+                notIn2B: {
+                    taxable: sum(inBooksNot2B, 'Taxable'),
+                    igst: sum(inBooksNot2B, 'IGST'),
+                    cgst: sum(inBooksNot2B, 'CGST'),
+                    sgst: sum(inBooksNot2B, 'SGST'),
+                    totalTax: sum(inBooksNot2B, 'TotalTax'),
+                    total: sum(inBooksNot2B, 'Total')
+                },
+                notInBooks: {
+                    taxable: sum(in2BNotBooks, 'Taxable'),
+                    igst: sum(in2BNotBooks, 'IGST'),
+                    cgst: sum(in2BNotBooks, 'CGST'),
+                    sgst: sum(in2BNotBooks, 'SGST'),
+                    totalTax: sum(in2BNotBooks, 'TotalTax'),
+                    total: sum(in2BNotBooks, 'Total')
+                },
+                mismatchDiff: {
+                    taxable: sumMismatchDiff('Taxable', 'g_Taxable'),
+                    igst: sumMismatchDiff('IGST', 'g_IGST'),
+                    cgst: sumMismatchDiff('CGST', 'g_CGST'),
+                    sgst: sumMismatchDiff('SGST', 'g_SGST'),
+                    totalTax: sumMismatchDiff('TotalTax', 'g_Taxable'),
+                    total: sumMismatchDiff('Total', 'g_Total')
+                }
+            };
+            
+            summary.mismatchDiff.totalTax = summary.mismatchDiff.igst + summary.mismatchDiff.cgst + summary.mismatchDiff.sgst;
+
+            return { inBooksNot2B, in2BNotBooks, mismatch, summary };
+        }
+
+        function getSummaryRows(s) {
+            const diffRow = {
+                taxable: s.books.taxable - s.gstr.taxable,
+                igst: s.books.igst - s.gstr.igst,
+                cgst: s.books.cgst - s.gstr.cgst,
+                sgst: s.books.sgst - s.gstr.sgst,
+                totalTax: s.books.totalTax - s.gstr.totalTax,
+                total: s.books.total - s.gstr.total
+            };
+
+            const checkVal = (field) => {
+                 return s.books[field] + s.notInBooks[field] - s.gstr[field] - s.notIn2B[field] - s.mismatchDiff[field];
+            };
+
+            const checkRow = {
+                taxable: checkVal('taxable'),
+                igst: checkVal('igst'),
+                cgst: checkVal('cgst'),
+                sgst: checkVal('sgst'),
+                totalTax: checkVal('totalTax'),
+                total: checkVal('total')
+            };
+
+            return [
+                { label: "As per Books", data: s.books },
+                { label: "As per GSTR 2B", data: s.gstr },
+                { label: "Difference (Books - 2B)", data: diffRow, isDiff: true },
+                { label: "", data: null }, // Spacer
+                { label: "Not in Books", data: s.notInBooks },
+                { label: "Not in GSTR 2B", data: s.notIn2B },
+                { label: "In both but Value Mismatch", data: s.mismatchDiff },
+                { label: "Reconciliation Check (Should be 0)", data: checkRow, isCheck: true }
+            ];
+        }
+
+        function renderSummary(results) {
+            const tbody = document.getElementById('summaryTableBody');
+            const rows = getSummaryRows(results.summary);
+            const format = (num) => num.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+            let html = "";
+            rows.forEach(row => {
+                if(!row.data) {
+                    html += `<tr><td colspan="7" class="h-4 bg-gray-50 border-x border-gray-100"></td></tr>`;
+                    return;
+                }
+                
+                let rowClass = "border-b border-gray-100 hover:bg-gray-50 transition";
+                let labelClass = "row-header py-3 border-r border-gray-200 text-sm";
+                
+                if(row.isDiff) {
+                    rowClass = "border-b-2 border-indigo-200 font-semibold bg-indigo-50/50";
+                    labelClass = "py-3 px-4 text-left border-r border-indigo-200 bg-indigo-100/50 text-indigo-900";
+                }
+                if(row.isCheck) {
+                    rowClass = "bg-gray-100 font-bold border-t-2 border-gray-400";
+                    labelClass = "py-3 px-4 text-left border-r border-gray-300 text-gray-800";
+                }
+
+                html += `
+                    <tr class="${rowClass}">
+                        <td class="${labelClass}">${row.label}</td>
+                        <td class="data-cell border-r border-gray-200 py-3 ${row.isCheck && Math.abs(row.data.taxable)>1 ? 'text-red-600':''}">${format(row.data.taxable)}</td>
+                        <td class="data-cell border-r border-gray-200 py-3 ${row.isCheck && Math.abs(row.data.igst)>1 ? 'text-red-600':''}">${format(row.data.igst)}</td>
+                        <td class="data-cell border-r border-gray-200 py-3 ${row.isCheck && Math.abs(row.data.cgst)>1 ? 'text-red-600':''}">${format(row.data.cgst)}</td>
+                        <td class="data-cell border-r border-gray-200 py-3 ${row.isCheck && Math.abs(row.data.sgst)>1 ? 'text-red-600':''}">${format(row.data.sgst)}</td>
+                        <td class="data-cell border-r border-gray-200 py-3 font-semibold ${!row.isCheck ? 'bg-indigo-50 text-indigo-900':''} ${row.isCheck && Math.abs(row.data.totalTax)>1 ? 'text-red-600':''}">${format(row.data.totalTax)}</td>
+                        <td class="data-cell py-3 font-bold ${!row.isCheck ? 'bg-indigo-100 text-indigo-900':''} ${row.isCheck && Math.abs(row.data.total)>1 ? 'text-red-600':''}">${format(row.data.total)}</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function renderDetailTables(results) {
+            const createTable = (id, data, columns) => {
+                const table = document.getElementById(id);
+                let html = `<thead class="bg-gray-100 text-gray-700 uppercase text-xs"><tr>`;
+                columns.forEach(c => html += `<th class="py-3 px-3 border border-gray-200 text-left font-semibold">${c}</th>`);
+                html += `</tr></thead><tbody class="text-gray-600">`;
+                
+                if (data.length === 0) {
+                    html += `<tr><td colspan="${columns.length}" class="py-8 text-center text-gray-400 italic">No records found. Good job!</td></tr>`;
+                } else {
+                    data.forEach(row => {
+                        html += `<tr class="hover:bg-indigo-50 transition border-b border-gray-100">`;
+                        columns.forEach(col => {
+                            let val = row[col];
+                            if (col === 'Difference') {
+                                val = val.toFixed(2);
+                                html += `<td class="py-2 px-3 border-r border-gray-100 font-bold text-red-600 text-right">${val}</td>`;
+                            } else if (['Taxable', 'IGST', 'CGST', 'SGST', 'Total'].includes(col)) {
+                                html += `<td class="py-2 px-3 border-r border-gray-100 text-right">${val}</td>`;
+                            } else {
+                                html += `<td class="py-2 px-3 border-r border-gray-100">${val || ''}</td>`;
+                            }
+                        });
+                        html += `</tr>`;
+                    });
+                }
+                html += `</tbody>`;
+                table.innerHTML = html;
+            };
+
+            createTable('table-booksNot2b', results.inBooksNot2B, ['GSTIN', 'InvoiceNo', 'Date', 'Taxable', 'IGST', 'CGST', 'SGST', 'Total']);
+            createTable('table-2bNotBooks', results.in2BNotBooks, ['GSTIN', 'InvoiceNo', 'Date', 'Taxable', 'IGST', 'CGST', 'SGST', 'Total']);
+            createTable('table-mismatch', results.mismatch, ['GSTIN', 'InvoiceNo', 'Taxable', 'Total', 'Difference']); 
+        }
+
+        function switchTab(tabId) {
+            ['summary', 'booksNot2b', '2bNotBooks', 'mismatch'].forEach(id => {
+                document.getElementById('content-' + id).classList.add('hidden');
+                document.getElementById('tab-' + id).classList.remove('tab-active');
+                document.getElementById('tab-' + id).classList.add('tab-inactive');
+            });
+            document.getElementById('content-' + tabId).classList.remove('hidden');
+            document.getElementById('tab-' + tabId).classList.add('tab-active');
+            document.getElementById('tab-' + tabId).classList.remove('tab-inactive');
+        }
+
+        // --- EXPORT FUNCTIONS ---
+
+        function exportToExcel() {
+            if(!currentResults) return;
+            const wb = XLSX.utils.book_new();
+
+            // 1. Summary Sheet
+            const sRows = getSummaryRows(currentResults.summary);
+            const summaryData = [
+                ["Particulars", "Taxable Value", "IGST", "CGST", "SGST", "Total Tax", "Invoice Value"]
+            ];
+            sRows.forEach(r => {
+                if(!r.data) {
+                    summaryData.push([]);
+                } else {
+                    summaryData.push([
+                        r.label, r.data.taxable, r.data.igst, r.data.cgst, r.data.sgst, r.data.totalTax, r.data.total
+                    ]);
+                }
+            });
+            const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+            XLSX.utils.book_append_sheet(wb, wsSummary, "Reconciliation Summary");
+
+            // 2. In Books Not in 2B
+            const wsBN2 = XLSX.utils.json_to_sheet(currentResults.inBooksNot2B.map(r => ({
+                GSTIN: r.GSTIN, "Invoice No": r.InvoiceNo, "Date": r.Date, 
+                "Taxable": r.Taxable, "IGST": r.IGST, "CGST": r.CGST, "SGST": r.SGST, "Total": r.Total
+            })));
+            XLSX.utils.book_append_sheet(wb, wsBN2, "In Books Not in 2B");
+
+            // 3. In 2B Not in Books
+            const ws2NB = XLSX.utils.json_to_sheet(currentResults.in2BNotBooks.map(r => ({
+                GSTIN: r.GSTIN, "Invoice No": r.InvoiceNo, "Date": r.Date, 
+                "Taxable": r.Taxable, "IGST": r.IGST, "CGST": r.CGST, "SGST": r.SGST, "Total": r.Total
+            })));
+            XLSX.utils.book_append_sheet(wb, ws2NB, "In 2B Not in Books");
+
+            // 4. Mismatch
+            const wsMis = XLSX.utils.json_to_sheet(currentResults.mismatch.map(r => ({
+                GSTIN: r.GSTIN, "Invoice No": r.InvoiceNo, 
+                "Books Taxable": r.Taxable, "Books Total": r.Total, 
+                "GSTR Taxable": r.g_Taxable, "GSTR Total": r.g_Total,
+                "Difference": r.Difference
+            })));
+            XLSX.utils.book_append_sheet(wb, wsMis, "Value Mismatch");
+
+            XLSX.writeFile(wb, "GST_Reconciliation_Report.xlsx");
+        }
+
+        function exportToPDF() {
+            if(!currentResults) return;
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            const title = "GST Input Reconciliation Report";
+            doc.setFontSize(18);
+            doc.setTextColor(67, 56, 202); // Indigo color for title
+            doc.text(title, 14, 22);
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 30);
+
+            // 1. Summary Table
+            doc.setTextColor(0);
+            doc.text("1. Reconciliation Summary", 14, 40);
+            const sRows = getSummaryRows(currentResults.summary);
+            const summaryBody = [];
+            sRows.forEach(r => {
+                if(r.data) {
+                    summaryBody.push([
+                        r.label, 
+                        r.data.taxable.toFixed(2), r.data.igst.toFixed(2), r.data.cgst.toFixed(2), 
+                        r.data.sgst.toFixed(2), r.data.totalTax.toFixed(2), r.data.total.toFixed(2)
+                    ]);
+                } else {
+                    summaryBody.push(["", "", "", "", "", "", ""]);
+                }
+            });
+
+            doc.autoTable({
+                startY: 45,
+                head: [["Particulars", "Taxable", "IGST", "CGST", "SGST", "Total Tax", "Total"]],
+                body: summaryBody,
+                theme: 'grid',
+                headStyles: { fillColor: [67, 56, 202] } // Indigo 700
+            });
+
+            // 2. In Books Not in 2B
+            doc.addPage();
+            doc.text("2. In Books, Not in GSTR 2B", 14, 20);
+            const bn2Data = currentResults.inBooksNot2B.map(r => [
+                r.GSTIN, r.InvoiceNo, r.Date, r.Taxable, r.IGST, r.CGST, r.SGST, r.Total
+            ]);
+            doc.autoTable({
+                startY: 25,
+                head: [["GSTIN", "Inv No", "Date", "Taxable", "IGST", "CGST", "SGST", "Total"]],
+                body: bn2Data,
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [220, 38, 38] } // Red
+            });
+
+            // 3. In 2B Not in Books
+            doc.addPage();
+            doc.text("3. In GSTR 2B, Not in Books", 14, 20);
+            const nb2Data = currentResults.in2BNotBooks.map(r => [
+                r.GSTIN, r.InvoiceNo, r.Date, r.Taxable, r.IGST, r.CGST, r.SGST, r.Total
+            ]);
+            doc.autoTable({
+                startY: 25,
+                head: [["GSTIN", "Inv No", "Date", "Taxable", "IGST", "CGST", "SGST", "Total"]],
+                body: nb2Data,
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [234, 88, 12] } // Orange
+            });
+
+            // 4. Mismatch
+            doc.addPage();
+            doc.text("4. Value Mismatch", 14, 20);
+            const misData = currentResults.mismatch.map(r => [
+                r.GSTIN, r.InvoiceNo, r.Taxable, r.Total, r.Difference.toFixed(2)
+            ]);
+            doc.autoTable({
+                startY: 25,
+                head: [["GSTIN", "Inv No", "Books Taxable", "Books Total", "Difference"]],
+                body: misData,
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [202, 138, 4] } // Yellow/Gold
+            });
+
+            doc.save("GST_Reconciliation_Report.pdf");
+        }
+
+    </script>
+</body>
+</html>
